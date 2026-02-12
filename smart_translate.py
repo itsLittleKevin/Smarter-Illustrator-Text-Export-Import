@@ -507,11 +507,9 @@ def expand_word_groups(translated_text, word_groups, style_defs):
         # Find the word group in the translation
         open_pos = result.find(open_tag)
         if open_pos == -1:
-            # LLM dropped this word group — insert original word with styles as fallback
-            expanded = ""
-            for ch, sid in zip(wg_info["text"], wg_info["char_style_ids"]):
-                expanded += "{" + sid + "}" + ch + "{/" + sid + "}"
-            result += expanded
+            # Word group not found — the word was absorbed into the natural
+            # translation (e.g. "mere" omitted in Chinese).  Just skip it;
+            # do NOT append the original source-language word.
             continue
 
         close_pos = result.find(close_tag, open_pos)
@@ -590,14 +588,7 @@ def build_translation_prompt(styled_text, style_defs, source_lang, target_lang,
     # Build the readable source text with [NEWLINE] preserved
     source_text = plain_text.replace("\n", "[NEWLINE]").replace("\t", "[TAB]")
 
-    # ── Step 1: Plain translation ──
-    step1 = f"""Translate the following {source_lang} text into natural, fluent {target_lang}.
-Preserve [NEWLINE] exactly where it appears — do not remove or move it.
-Output ONLY the translation — no explanations, no quotes, no markdown.
-
-{source_text}"""
-
-    # ── Build alignment entries (non-default styled segments) ──
+    # ── Build alignment entries FIRST (needed by both Step 1 and Step 2) ──
     alignment_entries = []
 
     if segments:
@@ -631,12 +622,44 @@ Output ONLY the translation — no explanations, no quotes, no markdown.
 
             context = f" ({', '.join(context_parts)})" if context_parts else ""
 
+            # Describe the visual styling for Step 1 awareness
+            if entry_id in word_groups:
+                style_desc = "each character styled differently (e.g. different colors)"
+            elif entry_id in style_defs:
+                style_desc = describe_style(style_defs[entry_id])
+            else:
+                style_desc = "specially formatted"
+
             alignment_entries.append({
                 "num": len(alignment_entries) + 1,
                 "id": entry_id,
                 "source_word": text,
                 "context": context,
+                "style_desc": style_desc,
             })
+
+    # ── Step 1: Style-aware translation ──
+    # Tell the LLM which words are specially formatted so it preserves them
+    # as distinct, alignable substrings in the translation.
+    styled_words_section = ""
+    if alignment_entries:
+        word_lines = []
+        for entry in alignment_entries:
+            word_lines.append(f'  - "{entry["source_word"]}" ({entry["style_desc"]})')
+        styled_words_section = (
+            "\n\nIMPORTANT: The following words have special visual formatting "
+            "in the original design. Each must appear as a DISTINCT, identifiable "
+            "word or phrase in your translation — do not merge them into other words "
+            "or omit them:\n"
+            + "\n".join(word_lines)
+        )
+
+    step1 = f"""Translate the following {source_lang} text into natural, fluent {target_lang}.
+Preserve [NEWLINE] exactly where it appears — do not remove or move it.{styled_words_section}
+
+Output ONLY the translation — no explanations, no quotes, no markdown.
+
+{source_text}"""
 
     # ── Step 2: Word alignment prompt ──
     numbered_lines = []
