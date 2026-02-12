@@ -1,0 +1,15 @@
+{
+    "source_language": "English",
+    "target_language": "Chinese (Simplified)",
+
+    "llm": {
+        "mode": "api",
+
+        "api_base": "http://localhost:1234/v1",
+        "api_key": "lm-studio",
+        "api_model": "qwen3-4b-instruct-2507",
+
+        "max_tokens": 4096,
+        "temperature": 0.3
+    }
+}

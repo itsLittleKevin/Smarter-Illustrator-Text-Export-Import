@@ -1,0 +1,19 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Local model files
+models/
+
+# Illustrator files and translation artifacts
+Ai-Files/
+
+# Font map caches (regenerated per-folder)
+font_map.json
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

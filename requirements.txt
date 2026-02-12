@@ -1,0 +1,2 @@
+# Only dependency: HTTP requests for API calls
+requests>=2.28.0
