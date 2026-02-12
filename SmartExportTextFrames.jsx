@@ -17,19 +17,48 @@
 // ───────────────────────── Entry Point ─────────────────────────
 
 (function main() {
-	var sourceDir = chooseFolder("Smart Export — Choose folder containing .ai files");
-	if (!sourceDir) return;
+	var baseFolder = chooseFolder("Smart Export \u2014 Select your Ai-Files folder");
+	if (!baseFolder) return;
 
-	var aiFiles = sourceDir.getFiles("*.ai");
-	if (aiFiles.length === 0) { alert("No .ai files found in the selected folder."); return; }
+	// Create original/ and translated/ subfolders
+	var originalFolder = new Folder(baseFolder.fsName + "/original");
+	var translatedFolder = new Folder(baseFolder.fsName + "/translated");
+	if (!originalFolder.exists) originalFolder.create();
+	if (!translatedFolder.exists) translatedFolder.create();
+
+	// Find .ai files in the base folder (not in subfolders)
+	var aiFiles = baseFolder.getFiles("*.ai");
+	if (aiFiles.length === 0) {
+		alert("No .ai files found in:\n" + baseFolder.fsName);
+		return;
+	}
 
 	var processed = 0;
 	for (var f = 0; f < aiFiles.length; f++) {
-		var document = app.open(aiFiles[f]);
-		if (writeSmartXML(document)) processed++;
-		document.close(SaveOptions.DONOTSAVECHANGES);
+		var aiFile = aiFiles[f];
+		var baseName = aiFile.name.replace(/\.ai$/i, "");
+
+		// Copy to original/<name>-original.ai
+		var originalCopy = new File(originalFolder.fsName + "/" + baseName + "-original.ai");
+		aiFile.copy(originalCopy);
+
+		// Copy to translated/<name>-translated.ai
+		var translatedCopy = new File(translatedFolder.fsName + "/" + baseName + "-translated.ai");
+		aiFile.copy(translatedCopy);
+
+		// Open the original copy and export .smart.xml
+		var doc = app.open(originalCopy);
+		if (writeSmartXML(doc, originalFolder)) processed++;
+		doc.close(SaveOptions.DONOTSAVECHANGES);
 	}
-	alert("Smart Export complete — " + processed + " of " + aiFiles.length + " files exported.");
+
+	var msg = "Smart Export complete!\n\n" +
+		processed + " of " + aiFiles.length + " file(s) exported.\n\n" +
+		"Created:\n" +
+		"  \u2022 original/  \u2014 source copies + .smart.xml\n" +
+		"  \u2022 translated/  \u2014 target copies (for import)\n\n" +
+		"Next: run translate.ps1 (or translate.sh)";
+	alert(msg);
 })();
 
 // ───────────────────────── Folder Picker (ScriptUI) ─────────────────────────
@@ -70,8 +99,9 @@ function chooseFolder(title) {
 
 // ───────────────────────── XML Writer ─────────────────────────
 
-function writeSmartXML(document) {
-	var xmlPath = new File(document.path + "/" + document.name + ".smart.xml");
+function writeSmartXML(document, targetFolder) {
+	var outDir = targetFolder ? targetFolder : new Folder(document.path);
+	var xmlPath = new File(outDir.fsName + "/" + document.name + ".smart.xml");
 	if (xmlPath.exists) {
 		if (!confirm("Overwrite existing Smart XML for \"" + document.name + "\"?")) return false;
 	}

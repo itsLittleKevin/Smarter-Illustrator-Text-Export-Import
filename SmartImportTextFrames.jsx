@@ -12,19 +12,28 @@
 
 // ───────────────────────── Entry Point ─────────────────────────
 
-var inFolder = chooseFolder("Smart Import — Choose folder containing .ai files");
-if (inFolder) {
-	var allFiles = inFolder.getFiles("*.ai");
-	if (allFiles.length === 0) {
-		alert("No .ai files found in the selected folder.");
+var translatedFolder = chooseFolder("Smart Import \u2014 Select the translated/ folder");
+if (translatedFolder) {
+	var xmlFiles = translatedFolder.getFiles("*.translated.xml");
+	if (xmlFiles.length === 0) {
+		alert("No .translated.xml files found in:\n" + translatedFolder.fsName);
 	} else {
 		var processed = 0;
-		for (var i = 0; i < allFiles.length; i++) {
-			var doc = app.open(allFiles[i]);
-			if (importTranslatedXML(doc)) processed++;
+		for (var i = 0; i < xmlFiles.length; i++) {
+			// Derive .ai filename: poster-translated.ai.translated.xml \u2192 poster-translated.ai
+			var aiName = xmlFiles[i].name.replace(/\.translated\.xml$/i, "");
+			var aiFile = new File(translatedFolder.fsName + "/" + aiName);
+
+			if (!aiFile.exists) {
+				// Skip if no matching .ai file
+				continue;
+			}
+
+			var doc = app.open(aiFile);
+			if (importFromXmlFile(doc, xmlFiles[i])) processed++;
 			doc.close(SaveOptions.SAVECHANGES);
 		}
-		alert("Smart Import complete — " + processed + " of " + allFiles.length + " files updated.");
+		alert("Smart Import complete \u2014 " + processed + " of " + xmlFiles.length + " file(s) updated.");
 	}
 }
 
@@ -66,17 +75,9 @@ function chooseFolder(title) {
 
 // ───────────────────────── Main Import ─────────────────────────
 
-function importTranslatedXML(doc) {
+function importFromXmlFile(doc, xmlFile) {
 	var textRefs = doc.textFrames;
 	if (textRefs.length === 0) return false;
-
-	// Look for matching .translated.xml file
-	var xmlFile = new File(doc.path + "/" + doc.name + ".translated.xml");
-	if (!xmlFile.exists) {
-		// Fallback: strip .ai extension and try
-		var baseName = doc.name.replace(/\.ai$/i, "");
-		xmlFile = new File(doc.path + "/" + baseName + ".ai.translated.xml");
-	}
 	if (!xmlFile.exists) return false;
 
 	// Read file

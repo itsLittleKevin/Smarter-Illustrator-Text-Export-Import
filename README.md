@@ -6,9 +6,11 @@ Uses an LLM (via [LM Studio](https://lmstudio.ai/) or any OpenAI-compatible API)
 
 ## How It Works
 
-1. **Export** text from Illustrator → per-character style data (`.smart.xml`)
-2. **Translate** with an LLM — translates naturally, then programmatically maps original styles onto the translated text
-3. **Import** the styled translation back into Illustrator
+A simple 3-step workflow:
+
+1. **Export** in Illustrator — select your `Ai-Files/` folder; the script creates `original/` and `translated/` subfolders, copies your `.ai` file into both, and exports `.smart.xml` style data
+2. **Translate** in terminal — the LLM translates naturally, then styles are programmatically mapped onto the translated text
+3. **Import** in Illustrator — select the `translated/` folder; the script applies the styled translation into the `-translated.ai` file
 
 The pipeline preserves:
 - Per-word font changes (bold, italic, light)
@@ -74,39 +76,36 @@ Edit `config.json`:
 | `max_tokens` | Maximum response length. 4096 is usually plenty |
 | `temperature` | 0.2–0.4 recommended. Lower = more literal, higher = more creative |
 
-### 3. Prepare Files
+### 3. Export Text from Illustrator
 
-Place your `.ai` file(s) in the `Ai-Files/` folder, then run:
+1. Place your `.ai` file(s) in the `Ai-Files/` folder
+2. Open Illustrator (no need to open a specific file)
+3. Run **File → Scripts → Other Script** and select `SmartExportTextFrames.jsx`
+4. When prompted, **select the `Ai-Files/` folder**
 
-```powershell
-# Windows
-python prepare_files.py
+The script automatically:
+- Creates `original/` and `translated/` subfolders
+- Copies each `.ai` file as `<name>-original.ai` and `<name>-translated.ai`
+- Exports `.smart.xml` style data into `original/`
 
-# macOS/Linux
-python3 prepare_files.py
-```
-
-This creates:
 ```
 Ai-Files/
-  poster.ai                  ← your original file
+  poster.ai                          ← your original file
   original/
-    poster-original.ai        ← open this to export text
+    poster-original.ai                ← source copy
+    poster-original.ai.smart.xml      ← exported style data
   translated/
-    poster-translated.ai      ← open this to import translations
+    poster-translated.ai              ← target copy (for import later)
 ```
 
-### 4. Export Text from Illustrator
-
-1. Open `Ai-Files/original/poster-original.ai` in Illustrator
-2. Run **File → Scripts → Other Script** and select `SmartExportTextFrames.jsx`
-3. This creates `poster-original.ai.smart.xml` in the same folder
-
-### 5. Translate
+### 4. Translate
 
 ```powershell
 # Windows (auto-setup)
 .\translate.ps1
+
+# macOS/Linux
+./translate.sh
 
 # Or directly:
 python smart_translate.py Ai-Files/original --mode api
@@ -116,15 +115,15 @@ On first run, you'll be prompted to map fonts (e.g. `ArialMT` → `NotoSansSC-Re
 
 The translated `.translated.xml` is written to `Ai-Files/translated/`.
 
-### 6. Import into Illustrator
+### 5. Import into Illustrator
 
-1. Open `Ai-Files/translated/poster-translated.ai` in Illustrator
-2. Run **File → Scripts → Other Script** and select `SmartImportTextFrames.jsx`
-3. The script finds the matching `.translated.xml` and applies the styled translation
+1. In Illustrator, run **File → Scripts → Other Script** and select `SmartImportTextFrames.jsx`
+2. When prompted, **select the `Ai-Files/translated/` folder**
+3. The script finds each `.translated.xml`, opens the matching `-translated.ai` file, applies the styled translation, and saves
 
-### 7. Review
+### 6. Review
 
-Open both files side-by-side to compare the original and translated versions.
+Open both the `-original.ai` and `-translated.ai` files side-by-side to compare.
 
 ---
 
@@ -191,15 +190,14 @@ Mappings are cached per-folder in `font_map.json`.
 smart-import-export/
   config.json                 # LLM and language settings
   smart_translate.py          # Main translation pipeline
-  prepare_files.py            # File preparation script
   SmartExportTextFrames.jsx   # Illustrator export script
   SmartImportTextFrames.jsx   # Illustrator import script
   translate.ps1               # Windows one-click wrapper
   translate.sh                # macOS/Linux one-click wrapper
   requirements.txt            # Python dependencies
-  Ai-Files/                   # Your working directory
-    original/                 # Export text from these files
-    translated/               # Import translations into these files
+  Ai-Files/                   # Your working directory (put .ai files here)
+    original/                 # Auto-created by export script
+    translated/               # Auto-created by export script
 ```
 
 ---
@@ -212,7 +210,7 @@ smart-import-export/
 | `<think>` blocks in output | Using a "thinking" model | Switch to an `-Instruct` model |
 | Empty translation | API timeout or model not loaded | Check LM Studio is running and model is loaded |
 | Wrong font in Illustrator | PostScript name mismatch | Delete `font_map.json` and re-run to remap fonts |
-| "0 of 1 frames" on import | `.translated.xml` not in same folder as `.ai` | Make sure you ran `prepare_files.py` first |
+| "0 of N files updated" on import | `.translated.xml` not found or `.ai` name mismatch | Check that export was run first and names match |
 | Garbled characters | UTF-8 encoding issue | Ensure your terminal supports UTF-8 |
 
 ---
